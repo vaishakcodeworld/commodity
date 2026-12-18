@@ -1,0 +1,25 @@
+{
+  "name": "commodity-pulse-pwa",
+  "version": "1.0.0",
+  "description": "Mobile-first PWA for daily Gold, Gold Petal, Silver, and Crude Oil buy/sell signals with Chrome install and push notifications.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/test.js"
+  },
+  "keywords": [
+    "commodity",
+    "gold",
+    "gold-petal",
+    "silver",
+    "crude-oil",
+    "pwa",
+    "push-notifications",
+    "trading-signals"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.1.0",
+    "web-push": "^3.6.7"
+  }
+}

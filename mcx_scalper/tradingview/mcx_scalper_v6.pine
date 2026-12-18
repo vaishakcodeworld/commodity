@@ -1,0 +1,98 @@
+//@version=6
+indicator("MCX Commodity Scalper Pro (15m/1H + VWAP + EMA + IST Filters)", overlay=true, max_labels_count=200)
+
+// ============================================================
+// 1. INPUTS (15m Execution + 1H Bias + Risk Multipliers)
+// ============================================================
+htfTf          = input.timeframe("60", "Higher Timeframe Bias (1H)")
+emaFastLen     = input.int(9, "Fast EMA", minval=1)
+emaMidLen      = input.int(21, "Mid EMA", minval=1)
+emaTrendLen    = input.int(200, "Trend EMA", minval=10)
+htfEmaLen      = input.int(21, "1H HTF Bias EMA", minval=5)
+rsiLen         = input.int(14, "RSI Period", minval=2)
+rsiOb          = input.float(75.0, "RSI Overbought Cap")
+rsiOs          = input.float(25.0, "RSI Oversold Floor")
+atrLen         = input.int(14, "ATR Period", minval=2)
+volSmaLen      = input.int(20, "Volume SMA Period", minval=2)
+slMult         = input.float(1.5, "Stop-Loss ATR Multiplier", step=0.1)
+tpMult         = input.float(2.0, "Take-Profit ATR Multiplier", step=0.1)
+allowPullback  = input.bool(true, "Allow EMA Pullback Bounce Entries")
+lotQty         = input.int(1, "Display Lot Quantity", minval=1)
+
+// IST Session Filters
+useIstFilter   = input.bool(true, "Enforce MCX IST Entry Windows & Dead-Zone")
+morningWindow  = input.session("0915-1115", "Morning Active Window (IST)")
+eveningWindow  = input.session("1700-2245", "Evening Active Window (IST)")
+deadZone       = input.session("1130-1600", "Dead-Zone Pause (IST)")
+hardExitHour   = input.int(23, "Hard Exit Hour (IST)")
+hardExitMin    = input.int(15, "Hard Exit Minute (IST)")
+
+// ============================================================
+// 2. INDICATORS & ZERO-LOOKAHEAD 15m BIAS
+// ============================================================
+vwapVal = ta.vwap(hlc3)
+ema9    = ta.ema(close, emaFastLen)
+ema21   = ta.ema(close, emaMidLen)
+ema200  = ta.ema(close, emaTrendLen)
+rsiVal  = ta.rsi(close, rsiLen)
+atrVal  = ta.atr(atrLen)
+volSma  = ta.sma(volume, volSmaLen)
+
+// Completed 15m bar bias (non-repainting: uses [1] with lookahead_off)
+htfBull = request.security(syminfo.tickerid, htfTf, close[1] > ta.ema(close, htfEmaLen)[1], lookahead=barmerge.lookahead_off)
+htfBear = request.security(syminfo.tickerid, htfTf, close[1] < ta.ema(close, htfEmaLen)[1], lookahead=barmerge.lookahead_off)
+
+// ============================================================
+// 3. IST SESSION / DEAD-ZONE / HARD EXIT GATES
+// ============================================================
+inMorning = not na(time(timeframe.period, morningWindow, "Asia/Kolkata"))
+inEvening = not na(time(timeframe.period, eveningWindow, "Asia/Kolkata"))
+inDead    = not na(time(timeframe.period, deadZone, "Asia/Kolkata"))
+istH      = hour(time, "Asia/Kolkata")
+istM      = minute(time, "Asia/Kolkata")
+isHardExitBar = (istH > hardExitHour) or (istH == hardExitHour and istM >= hardExitMin)
+
+sessionAllowed = not useIstFilter or ((inMorning or inEvening) and not inDead and not isHardExitBar)
+
+// ============================================================
+// 4. CLOSED-CANDLE BUY & SELL CONDITIONS (ANTI-REPAINT)
+// ============================================================
+volOk      = volume > volSma
+bullCross  = ta.crossover(ema9, ema21)
+bearCross  = ta.crossunder(ema9, ema21)
+bullPull   = allowPullback and (ema9 > ema21) and (low[1] <= ema9[1] or low <= ema21) and (close > ema9) and (close > open)
+bearPull   = allowPullback and (ema9 < ema21) and (high[1] >= ema9[1] or high >= ema21) and (close < ema9) and (close < open)
+
+longCond  = barstate.isconfirmed and sessionAllowed and htfBull and (close > vwapVal) and (close > ema200) and (bullCross or bullPull) and (rsiVal > 50.0 and rsiVal > rsiVal[1] and rsiVal <= rsiOb) and volOk
+shortCond = barstate.isconfirmed and sessionAllowed and htfBear and (close < vwapVal) and (close < ema200) and (bearCross or bearPull) and (rsiVal < 50.0 and rsiVal < rsiVal[1] and rsiVal >= rsiOs) and volOk
+
+longSL  = close - slMult * atrVal
+longTP  = close + tpMult * atrVal
+shortSL = close + slMult * atrVal
+shortTP = close - tpMult * atrVal
+rrRatio = tpMult / slMult
+
+// ============================================================
+// 5. VISUAL PLOTS & DYNAMIC ALERTS
+// ============================================================
+plot(vwapVal, "Session VWAP", color=color.new(color.yellow, 0), linewidth=2)
+plot(ema9,    "EMA 9",        color=color.new(color.aqua, 0), linewidth=1)
+plot(ema21,   "EMA 21",       color=color.new(color.fuchsia, 0), linewidth=1)
+plot(ema200,  "EMA 200",      color=color.new(color.orange, 0), linewidth=2)
+
+plotshape(longCond,  "BUY Signal",  shape.triangleup,   location.belowbar, color.lime, size=size.small, text="BUY")
+plotshape(shortCond, "SELL Signal", shape.triangledown, location.abovebar, color.red,  size=size.small, text="SELL")
+
+if longCond
+    label.new(bar_index, low, "BUY\nEntry: " + str.tostring(close, format.mintick) + "\nSL: " + str.tostring(longSL, format.mintick) + "\nTP: " + str.tostring(longTP, format.mintick), style=label.style_label_up, color=color.new(color.green, 15), textcolor=color.white, size=size.small)
+    alert("MCX BUY " + syminfo.ticker + " | Entry: " + str.tostring(close, format.mintick) + " | SL: " + str.tostring(longSL, format.mintick) + " | TP: " + str.tostring(longTP, format.mintick) + " | ATR: " + str.tostring(atrVal, "#.##") + " | Lots: " + str.tostring(lotQty) + " | R:R 1:" + str.tostring(rrRatio, "#.##"), alert.freq_once_per_bar_close)
+
+if shortCond
+    label.new(bar_index, high, "SELL\nEntry: " + str.tostring(close, format.mintick) + "\nSL: " + str.tostring(shortSL, format.mintick) + "\nTP: " + str.tostring(shortTP, format.mintick), style=label.style_label_down, color=color.new(color.red, 15), textcolor=color.white, size=size.small)
+    alert("MCX SELL " + syminfo.ticker + " | Entry: " + str.tostring(close, format.mintick) + " | SL: " + str.tostring(shortSL, format.mintick) + " | TP: " + str.tostring(shortTP, format.mintick) + " | ATR: " + str.tostring(atrVal, "#.##") + " | Lots: " + str.tostring(lotQty) + " | R:R 1:" + str.tostring(rrRatio, "#.##"), alert.freq_once_per_bar_close)
+
+if barstate.isconfirmed and isHardExitBar and not (hour(time[1], "Asia/Kolkata") == hardExitHour and minute(time[1], "Asia/Kolkata") >= hardExitMin)
+    alert("MCX HARD EXIT (" + str.tostring(hardExitHour) + ":" + str.tostring(hardExitMin) + " IST): Flatten all open positions on " + syminfo.ticker, alert.freq_once_per_bar_close)
+
+alertcondition(longCond,  title="MCX Scalper BUY",  message="MCX BUY {{ticker}} @ {{close}}")
+alertcondition(shortCond, title="MCX Scalper SELL", message="MCX SELL {{ticker}} @ {{close}}")

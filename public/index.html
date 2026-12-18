@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1320" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MCX Pulse — Gold, Gold Petal, Silver &amp; Crude Oil</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="/icons/icon-192.png" alt="MCX Pulse" class="brand-logo" />
+        <div>
+          <h1>MCX Commodity Pulse</h1>
+          <p class="brand-sub"><span id="liveDot" class="live-dot"></span><span id="marketMetaText">Connecting MCX 1s live stream...</span></p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="mcxSessionBadge" class="status-pill ok">MCX IST</span>
+        <span id="currencyToggleBtn" class="pill-btn" title="MCX India INR Only">₹ MCX INR</span>
+        <button id="refreshBtn" class="icon-btn" aria-label="Refresh prices" title="Refresh live data">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M23 4v6h-6" />
+            <path d="M1 20v-6h6" />
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Install / Permission Prompt Banner (shown contextually) -->
+    <section id="quickBanner" class="quick-banner hidden">
+      <div class="quick-banner-text">
+        <strong id="quickBannerTitle">Install Mobile App</strong>
+        <span id="quickBannerDesc">Add to Chrome Home Screen &amp; enable daily buy/sell push alerts.</span>
+      </div>
+      <div class="quick-banner-actions">
+        <button id="bannerInstallBtn" class="btn-gold hidden">Install</button>
+        <button id="bannerNotifyBtn" class="btn-emerald hidden">Allow Alerts</button>
+      </div>
+    </section>
+
+    <!-- Main Views -->
+    <main class="main-content">
+      <!-- TAB 1: SIGNALS -->
+      <section id="tab-signals" class="tab-panel active">
+        <div class="contract-filter-bar" id="goldPetalFilterBar">
+          <div class="cf-left">
+            <span class="cf-label">MCX Contract Month Filter (All Commodities)</span>
+            <span class="cf-meta" id="goldPetalExpiryBadge">Active MCX Futures</span>
+          </div>
+          <div class="cf-controls">
+            <div class="cf-pills" id="scalpTfPills" title="Multi-Timeframe Analysis">
+              <button type="button" class="cf-pill active" data-tf="all">ALL (5m–1H)</button>
+              <button type="button" class="cf-pill" data-tf="5m">5m</button>
+              <button type="button" class="cf-pill" data-tf="15m">15m</button>
+              <button type="button" class="cf-pill" data-tf="30m">30m</button>
+              <button type="button" class="cf-pill" data-tf="1h">1H</button>
+            </div>
+            <div class="cf-pills" id="goldPetalMonthPills">
+              <button type="button" class="cf-pill active" data-month="current">Current Month</button>
+              <button type="button" class="cf-pill" data-month="next">Next Month</button>
+              <button type="button" class="cf-pill" data-month="upcoming">Upcoming Month</button>
+            </div>
+            <select id="goldPetalMonthSelect" class="cf-select" aria-label="Select MCX contract month">
+              <option value="current">Current Month</option>
+              <option value="next">Next Month</option>
+              <option value="upcoming">Upcoming Month</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="macro-strip" id="macroBenchmarksStrip"></div>
+
+        <div class="highlights-row" id="highlightsRow">
+          <div class="highlight-card buy">
+            <span class="hl-label">Top Buy Possibility</span>
+            <strong id="hlBuyName">--</strong>
+            <span class="hl-meta" id="hlBuyMeta">--</span>
+          </div>
+          <div class="highlight-card sell">
+            <span class="hl-label">Top Sell Watch</span>
+            <strong id="hlSellName">--</strong>
+            <span class="hl-meta" id="hlSellMeta">--</span>
+          </div>
+        </div>
+
+        <div id="signalsContainer" class="cards-stack">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+
+        <div class="info-card events-preview-card">
+          <div class="card-head-row">
+            <h2>Upcoming Market Events (Fed FOMC, CPI, NFP, EIA)</h2>
+            <button id="viewAllEventsBtn" class="text-btn">Full Calendar →</button>
+          </div>
+          <div id="eventsPreviewList" class="events-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CHARTS -->
+      <section id="tab-charts" class="tab-panel">
+        <div class="charts-top-bar">
+          <div class="chip-row" id="chartCommodityChips"></div>
+          <div class="cf-controls">
+            <div class="cf-pills" id="chartTfGroup" title="Candlestick Interval">
+              <button type="button" class="cf-pill" data-ctf="1m">1m</button>
+              <button type="button" class="cf-pill" data-ctf="5m">5m</button>
+              <button type="button" class="cf-pill active" data-ctf="15m">15m</button>
+              <button type="button" class="cf-pill" data-ctf="30m">30m</button>
+              <button type="button" class="cf-pill" data-ctf="1h">1H</button>
+            </div>
+            <select id="chartGoldPetalSelect" class="cf-select" aria-label="Select MCX chart contract month">
+              <option value="current">Current Month</option>
+              <option value="next">Next Month</option>
+              <option value="upcoming">Upcoming Month</option>
+            </select>
+          </div>
+        </div>
+        <div class="charts-layout">
+          <div class="chart-card">
+            <div class="chart-header">
+              <div>
+                <h2 id="chartTitle">Gold</h2>
+                <div class="chart-price-line">
+                  <span id="chartPrice" class="chart-price">--</span>
+                  <span id="chartChange" class="delta-badge">--</span>
+                  <span id="chartActionBadge" class="signal-badge hold">--</span>
+                </div>
+              </div>
+              <div class="tf-group" id="timeframeGroup">
+                <button class="tf-btn" data-days="30">30</button>
+                <button class="tf-btn active" data-days="60">60</button>
+                <button class="tf-btn" data-days="90">90</button>
+              </div>
+            </div>
+
+            <div id="chartWhenBanner" class="when-banner" style="margin-top:0;margin-bottom:10px;">Loading candlestick signal...</div>
+
+            <div class="canvas-wrap">
+              <canvas id="priceCanvas" width="900" height="340"></canvas>
+              <div id="chartTooltip" class="chart-tooltip hidden"></div>
+            </div>
+
+            <div class="chart-legend">
+              <span><i class="dot bull-dot"></i>Bull Candle</span>
+              <span><i class="dot bear-dot"></i>Bear Candle</span>
+              <span><i class="dot ema9-dot"></i>EMA 9</span>
+              <span><i class="dot ema21-dot"></i>EMA 21</span>
+              <span>▲ BUY / ▼ SELL Signal</span>
+            </div>
+
+            <div class="rsi-subhead">
+              <span>RSI (14) Momentum</span>
+              <strong id="chartRsiVal">--</strong>
+            </div>
+            <div class="canvas-wrap small">
+              <canvas id="rsiCanvas" width="900" height="120"></canvas>
+            </div>
+          </div>
+
+          <div id="chartLevelsCard" class="info-card"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DAILY PLAN & HISTORY -->
+      <section id="tab-daily" class="tab-panel">
+        <div class="two-col-grid">
+          <div class="info-card">
+            <div class="card-head-row">
+              <h2>Today's Possibility Matrix</h2>
+              <span class="muted-tag" id="dailyDateTag">Today</span>
+            </div>
+            <div class="table-wrap">
+              <table class="matrix-table" id="dailyMatrixTable">
+                <thead>
+                  <tr>
+                    <th>Asset</th>
+                    <th>Signal</th>
+                    <th>Buy / Sell %</th>
+                    <th>Target</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <div class="card-head-row">
+              <h2>Recent Daily Snapshots &amp; Alerts</h2>
+              <button id="refreshHistoryBtn" class="text-btn">Reload</button>
+            </div>
+            <div id="historyList" class="history-list"></div>
+          </div>
+        </div>
+
+        <div class="info-card" style="margin-top: 16px;">
+          <div class="card-head-row">
+            <h2>Global Macro &amp; Policy Events Calendar (IST)</h2>
+            <span class="muted-tag">Fed • CPI • NFP • EIA • RBI</span>
+          </div>
+          <div id="marketEventsList" class="events-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ALERTS & INSTALL -->
+      <section id="tab-alerts" class="tab-panel">
+        <div class="two-col-grid">
+          <!-- Chrome Install Card -->
+          <div class="info-card install-card">
+          <div class="card-head-row">
+            <h2>Chrome Mobile App Install</h2>
+            <span id="installStateBadge" class="status-pill">Checking...</span>
+          </div>
+          <p class="muted-copy">
+            Install Commodity Pulse directly from Chrome onto your phone or desktop home screen for a full-screen mobile app experience.
+          </p>
+          <div class="btn-row">
+            <button id="installAppBtn" class="btn-gold full-btn">Install App via Chrome</button>
+          </div>
+          <div id="installHelpBox" class="help-box">
+            <strong>If the Install button doesn't open automatically:</strong>
+            <ul>
+              <li>On Android Chrome: tap <strong>⋮ (top-right) → Install app</strong> or <strong>Add to Home screen</strong>.</li>
+              <li>On Desktop Chrome: click the <strong>Install icon</strong> in the right side of the address bar.</li>
+              <li>Note: Chrome enables PWA install &amp; push notifications on <code>https://</code> or <code>localhost</code>.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Notification Permission & Schedule Card -->
+        <div class="info-card">
+          <div class="card-head-row">
+            <h2>Daily Buy/Sell Notifications</h2>
+            <span id="notifStateBadge" class="status-pill">Checking...</span>
+          </div>
+          <p class="muted-copy">
+            Grant Chrome notification permission to receive daily morning market possibilities and instant BUY/SELL signal alerts.
+          </p>
+
+          <div class="btn-row two-col">
+            <button id="enableNotifBtn" class="btn-emerald">Enable Notifications</button>
+            <button id="testNotifBtn" class="btn-secondary">Send Test Alert</button>
+          </div>
+          <div class="btn-row">
+            <button id="sendDailyNowBtn" class="btn-outline full-btn">Send Today's Daily Summary Now</button>
+          </div>
+
+          <div class="settings-form">
+            <label class="setting-row">
+              <span>Daily Summary Alert</span>
+              <input type="checkbox" id="dailyEnabledInput" checked />
+            </label>
+
+            <label class="setting-row">
+              <span>Daily Alert Time</span>
+              <input type="time" id="dailyTimeInput" value="09:15" class="time-input" />
+            </label>
+
+            <label class="setting-row">
+              <span>Instant Buy/Sell Flip Alerts</span>
+              <input type="checkbox" id="signalAlertsInput" checked />
+            </label>
+
+            <div class="watch-group">
+              <span class="watch-title">Notify me for:</span>
+              <div class="watch-checks">
+                <label><input type="checkbox" value="gold" class="watch-cb" checked /> Gold</label>
+                <label><input type="checkbox" value="gold-petal" class="watch-cb" checked /> Gold Petal (1g)</label>
+                <label><input type="checkbox" value="silver" class="watch-cb" checked /> Silver</label>
+                <label><input type="checkbox" value="crude-oil" class="watch-cb" checked /> Crude Oil</label>
+              </div>
+            </div>
+
+            <button id="saveSettingsBtn" class="btn-gold full-btn">Save Alert Preferences</button>
+          </div>
+        </div>
+        </div>
+
+        <p class="disclaimer">
+          Disclaimer: Signals, Buy/Sell possibility percentages, and target/stop-loss levels are generated algorithmically from historical technical indicators (EMA, RSI, MACD, Bollinger Bands, ATR) for informational purposes only and do not constitute financial advice.
+        </p>
+      </section>
+    </main>
+
+    <!-- Toast Feedback -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Bottom Mobile Navigation -->
+    <nav class="bottom-nav" aria-label="Primary Navigation">
+      <button class="nav-item active" data-tab="signals">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 3v18h18" />
+          <path d="m19 9-5 5-4-4-3 3" />
+        </svg>
+        <span>Signals</span>
+      </button>
+      <button class="nav-item" data-tab="charts">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="10" width="4" height="10" rx="1" />
+          <rect x="10" y="4" width="4" height="16" rx="1" />
+          <rect x="17" y="7" width="4" height="13" rx="1" />
+        </svg>
+        <span>Charts</span>
+      </button>
+      <button class="nav-item" data-tab="daily">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+        </svg>
+        <span>Daily Plan</span>
+      </button>
+      <button class="nav-item" data-tab="alerts">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        <span>Alerts &amp; App</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
