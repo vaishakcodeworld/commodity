@@ -23,6 +23,10 @@ app.get('/sw.js', (req, res) => {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
 // API Routes
 app.get('/api/health', (req, res) => {
   res.json({
@@ -163,4 +167,5 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app };
+module.exports = app;
+module.exports.app = app;
