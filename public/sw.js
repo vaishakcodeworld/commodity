@@ -1,4 +1,4 @@
-const CACHE_NAME = 'commodity-pulse-v13';
+const CACHE_NAME = 'commodity-pulse-v14';
 const APP_SHELL = [
   '/',
   '/index.html',

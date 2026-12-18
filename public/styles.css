@@ -965,10 +965,10 @@ button {
   }
 }
 
-/* US Indices, Dollar Index & Macro Events */
+/* Dollar Index Strip */
 .macro-strip {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -1098,7 +1098,7 @@ button {
 
 @media (min-width: 840px) {
   .macro-strip {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     gap: 10px;
     margin-bottom: 16px;
   }

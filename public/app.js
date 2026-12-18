@@ -275,20 +275,24 @@
   function renderMacroStrip(data) {
     const benches = data.macroBenchmarks || [];
     if (!benches.length || !els.macroBenchmarksStrip) return;
-    els.macroBenchmarksStrip.innerHTML = benches
-      .map((b) => {
-        const cls = b.changePct > 0 ? 'up' : b.changePct < 0 ? 'down' : 'flat';
-        const sign = b.changePct > 0 ? '+' : '';
-        return `
-          <div class="macro-chip">
-            <div class="macro-chip-left">
-              <span>${b.shortName}</span>
-              <strong>${b.price != null ? b.price.toLocaleString('en-US') : '--'}</strong>
-            </div>
-            <span class="macro-chip-pct ${cls}">${sign}${b.changePct}%</span>
-          </div>`;
-      })
-      .join('');
+    const dxy = benches.find((b) => b.id === 'dxy') || benches[0];
+    if (!dxy) return;
+    const cls = dxy.changePct > 0 ? 'up' : dxy.changePct < 0 ? 'down' : 'flat';
+    const sign = dxy.changePct > 0 ? '+' : '';
+    const impactNote =
+      dxy.changePct > 0.05
+        ? 'Bullion / MCX Headwind (Stronger USD)'
+        : dxy.changePct < -0.05
+        ? 'Bullion / MCX Tailwind (Weaker USD)'
+        : 'Neutral USD Impact';
+    els.macroBenchmarksStrip.innerHTML = `
+      <div class="macro-chip">
+        <div class="macro-chip-left">
+          <span>US Dollar Index (DXY) • ${impactNote}</span>
+          <strong>${dxy.price != null ? dxy.price.toLocaleString('en-US') : '--'}</strong>
+        </div>
+        <span class="macro-chip-pct ${cls}">${sign}${dxy.changePct}% (${dxy.trend})</span>
+      </div>`;
   }
 
   function renderEvents(data) {
